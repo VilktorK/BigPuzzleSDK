@@ -605,7 +605,6 @@ internal static partial class PreviewTable {
         }),
         new Template("PuzzleKeyGoal Big Wall", new V3(1f, 1f, 1f), new Part[] {
             new Part("Spawn_SecondEnding_Door", 1226, new V3(0.267f, -1.5f, -0.07f), new Q(-0.5f, -0.5f, -0.5f, 0.5f), new V3(1f, 1f, 1f), new[] { Kind.VertexColor }),   // Mover/Spawn_SecondEnding_Door (1)
-            new Part("KeyPlinth_black", 1272, new V3(0.267f, -0.825f, -0.0831f), new Q(-0.707107f, 0f, 0f, 0.707107f), new V3(1f, 1f, 1f), new[] { Kind.VertexColor }),   // Mover/BigKeyPlinth/keyPlinthX1/KeyPlinth_black
         }),
         new Template("PuzzleRadioStation", new V3(1f, 1f, 1f), new Part[] {
             new Part("FixedRadio_cables", 852, new V3(1.060999f, 0.990007f, -0.124996f), new Q(-0.707107f, -0f, 0f, 0.707107f), new V3(1f, 1f, 1f), new[] { Kind.VertexColor }),   // FixedRadio/FixedRadio_cables
