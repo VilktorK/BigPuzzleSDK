@@ -113,7 +113,7 @@ public static class ProjectThumbnails {
                     covered.Add(cover.target.gameObject);
                     Matrix4x4 at = cover.target.transform.localToWorldMatrix;
                     foreach (GamePreviews.CoverDraw d in cover.draws)
-                        draws.Add(new Draw { mesh = d.mesh, matrix = at * Matrix4x4.TRS(d.localPosition, Quaternion.identity, d.localScale), materials = d.materials });
+                        draws.Add(new Draw { mesh = d.mesh, matrix = at * Matrix4x4.TRS(d.localPosition, d.localRotation, d.localScale), materials = d.materials });
                 }
                 continue;
             }

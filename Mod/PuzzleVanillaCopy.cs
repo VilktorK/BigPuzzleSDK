@@ -191,7 +191,7 @@ public class PuzzleVanillaCopy : MonoBehaviour {
         if (this is PuzzleKeyDispenser keyDispenser) keyDispenser.SetupKeyDispenser(copy);
         if (this is PuzzleKeyCutter keyCutter) keyCutter.SetupKeyCutter(copy);
         if (this is PuzzleKeyGoal keyGoal) keyGoal.SetupKeyGoal(copy);
-        if (this is PuzzleRadioStation radio) { radio.RemoveSideTable(copy); radio.ApplyColor(copy); }
+        if (this is PuzzleRadioStation radio) { radio.RemoveFurniture(copy); radio.ApplyColor(copy); radio.RegisterDisplay(copy); }
 
         // Grabbable props: kept asleep, with a fixed network id, and cut off from the original's holder
         int propIndex = 0;
@@ -1665,11 +1665,23 @@ public class PuzzlePaintSwatch : PuzzleVanillaCopy {
 public class PuzzleRadioStation : PuzzleVanillaCopy {
     public PuzzleRadioStation(IntPtr ptr) : base(ptr) { }
 
-    // Remove FixedRadio_stand_side from PuzzleRadioStation
-    internal void RemoveSideTable(GameObject copy) {
+    // The station is only the radio and its microphone. The table, the side table and the antenna (with its blinking light) are
+    // separate Vanilla Objects (Radio Table, Radio Side Table, Radio Antenna), so they come off this copy.
+    private static readonly HashSet<string> Furniture = new HashSet<string> { "FixedRadio_stand", "FixedRadio_stand_side", "FixedRadio_antenna", "RadioFlares", "broadcastLight" };
+
+    // The radio's own display (its screen) is what the antenna's light follows
+    internal void RegisterDisplay(GameObject copy) {
+        foreach (Component c in copy.GetComponentsInChildren(Il2CppType.Of<RadioDisplay>(), true)) {
+            RadioDisplay display = c != null ? c.TryCast<RadioDisplay>() : null;
+            if (display != null) { RadioLinks.AddDisplay(transform.root, display); return; }
+        }
+        Plugin.log.LogWarning($"[PuzzleRadioStation] '{name}': the game's radio has no display, so an antenna beside it will not change colour when it is used.");
+    }
+
+    internal void RemoveFurniture(GameObject copy) {
         var doomed = new List<GameObject>();
         foreach (Component c in copy.GetComponentsInChildren(Il2CppType.Of<Transform>(), true))
-            if (c != null && c.name == "FixedRadio_stand_side") doomed.Add(c.gameObject);
+            if (c != null && Furniture.Contains(c.name)) doomed.Add(c.gameObject);
         foreach (GameObject go in doomed) UnityEngine.Object.DestroyImmediate(go);
     }
 
@@ -1693,6 +1705,37 @@ public class PuzzleRadioStation : PuzzleVanillaCopy {
                 }
                 if (changed) h.Refresh();
             } catch (Exception ex) { Plugin.log.LogWarning($"[PuzzleRadioStation] '{name}': could not colour '{h.name}' ({ex.GetType().Name}: {ex.Message})."); }
+        }
+    }
+}
+
+// Points the light of each Radio Antenna at the display of the Radio Station nearest to it in the same puzzle, so the light changes
+// colour when that station is used. (Left alone, a copy of the light would still point at the vanilla radio it was copied from.)
+// The puzzle is still switched off while this runs, so nothing has woken yet and the link is read as the light wakes.
+internal static class RadioLinks {
+    private static readonly List<KeyValuePair<Transform, RadioDisplay>> displays = new List<KeyValuePair<Transform, RadioDisplay>>();
+    private static readonly List<KeyValuePair<Transform, RadioDisplay>> lights = new List<KeyValuePair<Transform, RadioDisplay>>();
+
+    internal static void AddDisplay(Transform root, RadioDisplay d) { Purge(); displays.Add(new KeyValuePair<Transform, RadioDisplay>(root, d)); Link(); }
+    internal static void AddLight(Transform root, RadioDisplay d) { Purge(); lights.Add(new KeyValuePair<Transform, RadioDisplay>(root, d)); Link(); }
+
+    private static void Purge() {
+        displays.RemoveAll(p => p.Key == null || p.Value == null);
+        lights.RemoveAll(p => p.Key == null || p.Value == null);
+    }
+
+    private static void Link() {
+        foreach (var light in lights) {
+            RadioDisplay best = null;
+            float bestDistance = float.MaxValue;
+            foreach (var d in displays) {
+                if (d.Key != light.Key) continue;
+                float distance = (d.Value.transform.position - light.Value.transform.position).sqrMagnitude;
+                if (distance < bestDistance) { bestDistance = distance; best = d.Value; }
+            }
+            if (best != null && light.Value.parentDisplay != best) {
+                try { light.Value.parentDisplay = best; } catch (Exception ex) { Plugin.log.LogWarning($"[RadioLinks] could not link an antenna light: {ex.GetType().Name}: {ex.Message.Split('\n')[0]}"); }
+            }
         }
     }
 }

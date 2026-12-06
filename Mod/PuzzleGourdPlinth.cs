@@ -23,6 +23,7 @@ public class PuzzleGourdPlinth : MonoBehaviour {
         return s == PuzzleGourdPlinthSize.Four ? new[] { GameRefs.GourdPlinth.FourPath } : s == PuzzleGourdPlinthSize.Five ? new[] { GameRefs.GourdPlinth.FivePath }
             : new[] { GameRefs.GourdPlinth.SixPath, GameRefs.GourdPlinth.SixPathTwo };   // the black tower is a different object for each player count
     }
+    private static int TowerSlots(PuzzleGourdPlinthSize s) { return s == PuzzleGourdPlinthSize.Four ? 4 : s == PuzzleGourdPlinthSize.Five ? 5 : s == PuzzleGourdPlinthSize.Six ? 6 : 1; }
     private static string TowerPath(PuzzleGourdPlinthSize s) { return TowerPaths(s)[0]; }
     // Parts of a vanilla tower that belong to the game's own tower: its buttons, reward and booth
     private static bool IsTowerExtra(string n) {
@@ -129,7 +130,8 @@ public class PuzzleGourdPlinth : MonoBehaviour {
                 bool have = false; Bounds all = new Bounds();
                 foreach (Component rc in copy.GetComponentsInChildren(Il2CppType.Of<Renderer>(), true)) {
                     Renderer rr = rc != null ? rc.TryCast<Renderer>() : null;
-                    if (rr == null || !rr.name.StartsWith("GourdMonument_tower_") || rr.name.EndsWith("meshcol") || rr.name.EndsWith("booth")) continue;
+                    // The chosen size's own tower mesh (the template also holds the 1, 4, 5 and 6 slot ones, most of them switched off)
+                    if (rr == null || rr.name != "GourdMonument_tower_" + TowerSlots(size) + "slot") continue;
                     MeshFilter mfi = rr.GetComponent<MeshFilter>();
                     if (mfi == null || mfi.sharedMesh == null) continue;
                     Bounds mb = mfi.sharedMesh.bounds;
@@ -138,7 +140,7 @@ public class PuzzleGourdPlinth : MonoBehaviour {
                         Vector3 lp = copy.transform.InverseTransformPoint(wp);
                         if (!have) { all = new Bounds(lp, Vector3.zero); have = true; } else all.Encapsulate(lp);
                     }
-                    break;   // the first tower mesh, the one the editor measures
+                    break;   // that tower mesh, the one the editor measures
                 }
                 if (have) pivotShift = new Vector3(-all.center.x, -all.min.y, -all.center.z);
             } catch (Exception ex) { log.LogWarning("[PuzzleGourdPlinth] pivot: " + ex.Message); }

@@ -32,6 +32,7 @@ namespace BigPuzzleSDK {
             public Light light;
             public Group group;           // null: no PuzzleCulling above it
             public Vector3 center;
+            public float lightRange;      // light: how far its light reaches
             public float radius;          // renderer: half its size; light: the distance beyond which it is switched off
             public bool hidden;
         }
@@ -46,6 +47,35 @@ namespace BigPuzzleSDK {
         private static readonly Dictionary<int, State> states = new Dictionary<int, State>();
         private static readonly HashSet<int> alive = new HashSet<int>();
         private static float nextTick;
+        private static bool zoomed;                  // the local player is looking through a telescope or binoculars: nothing is hidden
+        private static PeckEffectTelescope[] scopes = new PeckEffectTelescope[0];
+        private static float scopesAt;
+        private static Plane[] view;                 // the camera's view while zoomed: only parts inside it are shown again
+
+        private static bool InView(Part p) {
+            if (view == null) return false;
+            if (p.radius >= 1e30f) return true;
+            float r = p.light != null ? p.lightRange : p.radius;   // a light reaches as far as its range, not as far as it is culled
+            return GeometryUtility.TestPlanesAABB(view, new Bounds(p.center, new Vector3(2f * r, 2f * r, 2f * r)));
+        }
+
+        // The game's telescopes and binoculars both use PeckEffectTelescope; it says when this player is looking through one.
+        // The list of them is rebuilt now and then (they are in the world from the start, but puzzles can add more).
+        private static bool LookingThroughScope() {
+            try {
+                if (Time.unscaledTime >= scopesAt) {
+                    scopesAt = Time.unscaledTime + 10f;
+                    var list = new List<PeckEffectTelescope>();
+                    foreach (UnityEngine.Object o in Resources.FindObjectsOfTypeAll(Il2CppType.Of<PeckEffectTelescope>())) {
+                        PeckEffectTelescope t = o != null ? o.TryCast<PeckEffectTelescope>() : null;
+                        if (t != null && t.gameObject.scene.IsValid()) list.Add(t);
+                    }
+                    scopes = list.ToArray();
+                }
+                foreach (PeckEffectTelescope t in scopes) if (t != null && t.isActiveForLocalPlayer) return true;
+            } catch (Exception ex) { Plugin.log.LogWarning($"[Cull] scope check: {ex.GetType().Name}: {ex.Message.Split('\n')[0]}"); scopesAt = Time.unscaledTime + 60f; }
+            return false;
+        }
 
         internal static void Tick(List<GameObject> puzzles) {
             if (!Enabled || Time.unscaledTime < nextTick) return;
@@ -53,6 +83,8 @@ namespace BigPuzzleSDK {
             Camera cam = Camera.main;
             if (cam == null) return;
             Vector3 eye = cam.transform.position;
+            zoomed = LookingThroughScope();
+            if (zoomed) view = GeometryUtility.CalculateFrustumPlanes(cam);
             alive.Clear();
             foreach (GameObject puzzle in puzzles) {
                 if (puzzle == null) continue;
@@ -79,7 +111,9 @@ namespace BigPuzzleSDK {
             foreach (Part p in s.parts.Values) {
                 bool hide;
                 Group g = p.group;
-                if (g != null && g.mode == PuzzleCullMode.NeverCull) {
+                if (zoomed && InView(p)) {
+                    hide = false;   // looking through a telescope or binoculars: what is in view is meant to be seen, however far
+                } else if (g != null && g.mode == PuzzleCullMode.NeverCull) {
                     hide = false;
                 } else if (g != null && g.mode == PuzzleCullMode.CullBeyondDistance) {
                     hide = p.hidden ? g.current > g.distance / Comeback : g.current > g.distance;
@@ -174,6 +208,7 @@ namespace BigPuzzleSDK {
                 }
                 p.group = GroupOf(l.transform, s);
                 p.center = l.transform.position;
+                p.lightRange = Math.Max(1f, l.range);
                 p.radius = Math.Max(80f, l.range * 4f);   // well past where it could be seen
                 if (l.enabled && l.gameObject.activeInHierarchy) Grow(p.group, p.center, p.center);
             }

@@ -116,6 +116,7 @@ public class PuzzleVanillaObject : PuzzleVanillaCopy {
             }
             if (!any) any = CopyNeighbourCollider(template, host);
             AddSeats();
+            if (objectKind == "FixedRadio_antenna") AddRadioLight(template);
             if (custom) GameMaterials.ApplyTo(host);   // a Game Material the creator picked becomes the game's own, now that there is a mesh to paint
         } catch (Exception ex) {
             Plugin.log.LogWarning($"[PuzzleVanillaObject] '{name}': {ex.GetType().Name}: {ex.Message}");

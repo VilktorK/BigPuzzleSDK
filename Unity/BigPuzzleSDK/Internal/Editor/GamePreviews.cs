@@ -300,6 +300,19 @@ public static class GamePreviews {
             keyTint = kc != null && kc.propertyType == SerializedPropertyType.Color ? new Color(kc.colorValue.r, kc.colorValue.g, kc.colorValue.b, 1f) : Color.white;
             key += "|" + ColorUtility.ToHtmlStringRGB(keyTint);
         }
+        if (c.GetType().Name == "PuzzleRadioStation") {   // the case's wood and the microphone: the chosen colour (the game's brown = the game's own look)
+            SerializedProperty rc = new SerializedObject(c).FindProperty("color");
+            Color chosen = rc != null && rc.propertyType == SerializedPropertyType.Color ? rc.colorValue : RadioOwn;
+            bool own = Mathf.Abs(chosen.r - RadioOwn.r) < 0.004f && Mathf.Abs(chosen.g - RadioOwn.g) < 0.004f && Mathf.Abs(chosen.b - RadioOwn.b) < 0.004f;
+            tint = own ? Color.white : new Color(chosen.r, chosen.g, chosen.b, 1f);
+            keyTint = tint;
+            key += "|" + ColorUtility.ToHtmlStringRGB(tint);
+        }
+        if (c.GetType().Name == "PuzzleGourdPlinth") {   // the tower's concrete: the chosen Base Color (white = the game's own)
+            SerializedProperty gc = new SerializedObject(c).FindProperty("baseColor");
+            tint = gc != null && gc.propertyType == SerializedPropertyType.Color ? new Color(gc.colorValue.r, gc.colorValue.g, gc.colorValue.b, 1f) : Color.white;
+            key += "|" + ColorUtility.ToHtmlStringRGB(tint);
+        }
         if (c.GetType().Name == "PuzzlePaintSwatch") {   // the tile is the swatch's own colour
             SerializedProperty sc = new SerializedObject(c).FindProperty("color");
             tint = sc != null && sc.propertyType == SerializedPropertyType.Color ? new Color(sc.colorValue.r, sc.colorValue.g, sc.colorValue.b, 1f) : Color.white;
@@ -330,6 +343,7 @@ public static class GamePreviews {
 
     // The red tower's stone and cutters (the Concrete shader's _RColor)
     private static Color keyTint = Color.white;
+    private static readonly Color RadioOwn = new Color(0.365f, 0.275f, 0.204f, 1f);   // the game's radio wood
     internal static readonly Color KeyBaseOwn = new Color(0.765f, 0.286f, 0.255f, 1f);
 
     // White keeps the game's own colour: a yellow kettle, a blue walkie talkie
@@ -484,8 +498,8 @@ public static class GamePreviews {
 
     // A mesh drawn over one of the creator's meshes, in that mesh's own space
     internal struct CoverDraw {
-        public Mesh mesh; public Material[] materials; public Vector3 localPosition, localScale;
-        public CoverDraw(Mesh mesh, Material[] materials) { this.mesh = mesh; this.materials = materials; localPosition = Vector3.zero; localScale = Vector3.one; }
+        public Mesh mesh; public Material[] materials; public Vector3 localPosition, localScale; public Quaternion localRotation;
+        public CoverDraw(Mesh mesh, Material[] materials) { this.mesh = mesh; this.materials = materials; localPosition = Vector3.zero; localScale = Vector3.one; localRotation = Quaternion.identity; }
     }
 
     // One of the creator's meshes that a Glass changes in-game, and what it looks like then
@@ -507,7 +521,7 @@ public static class GamePreviews {
 
     // The Glass settings the preview shows
     private readonly struct GlassLook {
-        public readonly bool wire, frame;
+        public readonly bool wire, frame, oneWay;
         public readonly PuzzleGlassFrame frameStyle;
         public readonly float frameWidth;
         public readonly Color frameColor;
@@ -516,13 +530,15 @@ public static class GamePreviews {
             var so = new SerializedObject(glass);
             SerializedProperty wireProp = so.FindProperty("wire");
             wire = wireProp != null && wireProp.boolValue;
+            SerializedProperty oneProp = so.FindProperty("oneWay");
+            oneWay = oneProp != null && oneProp.boolValue;
             frameStyle = (PuzzleGlassFrame)so.FindProperty("frameStyle").enumValueIndex;
             frameWidth = so.FindProperty("frameWidth").floatValue;
             frameColor = so.FindProperty("frameColor").colorValue;
             frame = so.FindProperty("frame").boolValue && (frameStyle != PuzzleGlassFrame.Painted || frameWidth > 0f);   // no bars, as in-game
         }
 
-        public string Key => (wire ? "|wire" : "") + (frame ? "|frame " + frameStyle + " " + frameWidth.ToString("F4") + " " + ColorUtility.ToHtmlStringRGB(frameColor) : "");
+        public string Key => (wire ? "|wire" : "") + (oneWay ? "|oneway" : "") + (frame ? "|frame " + frameStyle + " " + frameWidth.ToString("F4") + " " + ColorUtility.ToHtmlStringRGB(frameColor) : "");
     }
 
     // Changes whenever what GlassCovers draws changes
@@ -530,7 +546,7 @@ public static class GamePreviews {
         string key = "PuzzleGlass" + glass.Key;
         foreach (MeshFilter mf in meshes) {
             key += "|" + mf.GetInstanceID() + ":" + mf.sharedMesh.GetInstanceID() + ":" + mf.sharedMesh.subMeshCount;
-            if (glass.wire || glass.frame) key += ":" + mf.transform.lossyScale.ToString("F3");   // the wire's tiling and the frame follow the size
+            if (glass.wire || glass.frame || glass.oneWay) key += ":" + mf.transform.lossyScale.ToString("F3");   // the wire's tiling and the frame follow the size
         }
         return key;
     }
@@ -544,6 +560,7 @@ public static class GamePreviews {
             var cover = new Cover(mf);
             cover.draws.Add(new CoverDraw(mf.sharedMesh, Fill(MaterialFor(Kind.Glass), mf.sharedMesh)));
             if (look.wire) cover.draws.Add(WireDraw(mf, made));
+            if (look.oneWay) cover.draws.Add(OneWayDraw(mf));
             if (look.frame) {
                 Mesh frame = GlassFrames.Build(look.frameStyle, mf.sharedMesh.bounds, mf.transform.lossyScale, look.frameWidth, look.frameColor);
                 frame.hideFlags = HideFlags.HideAndDontSave;
@@ -583,6 +600,7 @@ public static class GamePreviews {
                 var go = new GameObject(Prefix + " " + draw.mesh.name) { hideFlags = HideFlags.HideAndDontSave, layer = copy.layer };
                 go.transform.SetParent(copy.transform, false);
                 go.transform.localPosition = draw.localPosition;
+                go.transform.localRotation = draw.localRotation;
                 go.transform.localScale = draw.localScale;
                 go.AddComponent<MeshFilter>().sharedMesh = draw.mesh;
                 go.AddComponent<MeshRenderer>().sharedMaterials = draw.materials;
@@ -617,6 +635,25 @@ public static class GamePreviews {
         made.Add(m);
         return new CoverDraw(mesh, Fill(m, mesh)) { localPosition = b.center - Vector3.Scale(b.center, squash), localScale = squash };
     }
+
+    // Same as the mod: the game's black mirror plane against one face of the pane (single-sided: seen from the face it looks out of)
+    private static CoverDraw OneWayDraw(MeshFilter mf) {
+        Bounds b = mf.sharedMesh.bounds;
+        Vector3 world = Vector3.Scale(b.size, mf.transform.lossyScale);
+        world = new Vector3(Mathf.Abs(world.x), Mathf.Abs(world.y), Mathf.Abs(world.z));
+        int thin = world.x <= world.y && world.x <= world.z ? 0 : (world.y <= world.z ? 1 : 2);
+        int a = (thin + 1) % 3, c = (thin + 2) % 3;
+        Vector3 normal = Vector3.zero; normal[thin] = 1f;
+        Vector3 up = Vector3.zero; up[a] = 1f;
+        float scale = Mathf.Max(0.0001f, Mathf.Abs(mf.transform.lossyScale[thin]));
+        Material m = TintMaterial(new Color(0.03f, 0.03f, 0.035f, 1f));
+        return new CoverDraw(BuiltinQuad(), new[] { m }) {
+            localPosition = b.center + normal * (b.extents[thin] + 0.002f / scale),
+            localRotation = Quaternion.LookRotation(-normal, up),
+            localScale = new Vector3(b.size[c], b.size[a], 1f),
+        };
+    }
+    private static Mesh BuiltinQuad() { return Resources.GetBuiltinResource<Mesh>("Quad.fbx"); }
 
     // One wire square: black lines on the edges, see-through inside
     private static Texture2D wireTexture;

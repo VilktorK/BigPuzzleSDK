@@ -495,7 +495,7 @@ internal static class PuzzleKeyColors {
         if (color.r > 0.998f && color.g > 0.998f && color.b > 0.998f) return;
         var made = new Dictionary<int, Material>();
         int tinted = 0;
-        for (int pass = 0; pass < 2 && tinted == 0; pass++) {
+        {   // the tower's own concrete (every size: the 4 and 5 slot towers have a coloured band, whose material is not white) and any other part the game coloured
             foreach (Component c in copy.GetComponentsInChildren(Il2CppType.Of<Renderer>(), true)) {
                 Renderer r = c != null ? c.TryCast<Renderer>() : null;
                 if (r == null) continue;
@@ -506,7 +506,8 @@ internal static class PuzzleKeyColors {
                     if (m == null || !m.HasProperty("_RColor")) continue;
                     Color current = m.GetColor("_RColor");
                     bool white = current.r > 0.99f && current.g > 0.99f && current.b > 0.99f;
-                    if (pass == 0 ? white : !(r.name.StartsWith("GourdMonument_tower_") && !r.name.EndsWith("meshcol") && m.name.StartsWith("Concrete_Mottle"))) continue;
+                    bool towerConcrete = r.name.StartsWith("GourdMonument_tower_") && !r.name.EndsWith("meshcol") && m.name.StartsWith("Concrete_Mottle");
+                    if (white && !towerConcrete) continue;
                     if (!made.TryGetValue(m.GetInstanceID(), out Material mine)) {
                         mine = new Material(m);
                         mine.name = m.name + " (" + who + ")";

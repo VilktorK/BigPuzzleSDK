@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using HarmonyLib;
+using Il2CppInterop.Runtime;
 using Mirror;
 using UnityEngine;
 
@@ -23,6 +24,8 @@ internal static class TestPlayers {
     private static int spawned;      // how many test bodies were spawned so far (they are numbered)
 
     internal static void HandleKeys(bool ctrl) {
+        if (pendingRemoval.Count > 0) FinishRemovals();
+        if (corpseScans.Count > 0) ScanCorpses();
         if (bodies.Count > 1) {
             if (retermAt.Count > 0 && Time.frameCount >= retermAt[0]) { retermAt.RemoveAt(0); GiveTerrains(false); }
             else if (Time.frameCount % 30 == 0) MendTerrains();
@@ -31,6 +34,8 @@ internal static class TestPlayers {
             bodies.Clear();
             controlled = 0;
             spawned = 0;
+            corpseStack.Clear();
+            corpseScans.Clear();
         }
         if (!ctrl) {
             if (bodies.Count < 2) return;
@@ -116,9 +121,11 @@ internal static class TestPlayers {
     // Host: a new test player, standing at the position and facing the way given
     internal static void Spawn(Vector3 position, Quaternion rotation) {
         if (bodies.Count == 0) bodies.Add(NetworkClient.localPlayer.gameObject);
+        ClearLastCorpse();
         GameObject body = UnityEngine.Object.Instantiate(NetworkManager.singleton.playerPrefab, position, rotation);
         spawned++;
-        string name = "Test " + spawned;
+        int slot = bodies.Count;   // 1 for the first test player: a respawned player takes the slot (and look) of the one removed last
+        string name = "Test " + slot;
         body.name = name;
 
         PlayerCharacter pc = body.GetComponent<PlayerCharacter>();
@@ -130,7 +137,7 @@ internal static class TestPlayers {
 
         // Test players are told apart by their feet: red, green, yellow for the first, second, third (head and torso stay as they are)
         try {
-            int feet = FootColors[(spawned - 1) % FootColors.Length];
+            int feet = FootColors[(slot - 1) % FootColors.Length];
             pc.playerNetworking.NetworklookIdLegs = feet;
         } catch (System.Exception ex) { Plugin.log.LogWarning($"[Test players] could not colour '{name}': {ex.GetType().Name}: {ex.Message.Split('\n')[0]}"); }
         NetworkServer.Spawn(body);
@@ -147,12 +154,95 @@ internal static class TestPlayers {
             return;
         }
         int last = bodies.Count - 1;
-        if (controlled == last && !Control(0)) return;   // not the body you are in
+        // Never destroy the body this PC is in: go back to your own body first (as F1 does), and let the game
+        // finish the switch for a couple of frames before the clone goes
+        bool wasIn = controlled == last;
+        if (wasIn && !Control(0)) return;
         GameObject body = bodies[last];
         bodies.RemoveAt(last);
         string name = body.name;
-        NetworkServer.Destroy(body);
+        HashSet<int> before = CorpseIds();   // the game leaves a corpse where a player goes: found after, to be cleared when a test player spawns again
+        if (wasIn) {
+            Plugin.log.LogInfo($"[Test players] You were in '{name}': back in your own body (F1) before it is removed.");
+            pendingRemoval.Add(new KeyValuePair<int, GameObject>(Time.frameCount + 3, body));
+            corpseScans.Add(new CorpseScan { due = Time.frameCount + 12, expires = Time.frameCount + 1200, slot = last, before = before });
+        } else {
+            Destroy(body);
+            corpseScans.Add(new CorpseScan { due = Time.frameCount + 9, expires = Time.frameCount + 1200, slot = last, before = before });
+        }
         Plugin.log.LogInfo($"[Test players] Removed '{name}' ({bodies.Count} bodies).");
+    }
+
+    // The corpses the game made for removed test players, one list per removal (newest last)
+    private static readonly List<List<GameObject>> corpseStack = new List<List<GameObject>>();
+    private sealed class CorpseScan { public int due, expires, slot; public HashSet<int> before; }
+    private static readonly List<CorpseScan> corpseScans = new List<CorpseScan>();
+
+    // Every corpse a player left in the world right now (the game's "Corpse(Clone)"; the puzzle's own Corpse items are not these)
+    private static List<GameObject> Corpses() {
+        var found = new List<GameObject>();
+        try {
+            foreach (UnityEngine.Object o in Resources.FindObjectsOfTypeAll(Il2CppType.Of<CorpseLooks>())) {
+                CorpseLooks looks = o != null ? o.TryCast<CorpseLooks>() : null;
+                if (looks == null) continue;
+                GameObject root = looks.transform.root.gameObject;
+                if (root.scene.IsValid() && root.name.StartsWith("Corpse(Clone)") && !found.Contains(root)) found.Add(root);
+            }
+        } catch (System.Exception ex) { Plugin.log.LogWarning($"[Test players] could not look for corpses: {ex.GetType().Name}: {ex.Message.Split('\n')[0]}"); }
+        return found;
+    }
+    private static HashSet<int> CorpseIds() {
+        var ids = new HashSet<int>();
+        foreach (GameObject c in Corpses()) ids.Add(c.GetInstanceID());
+        return ids;
+    }
+
+    // Some frames after a removal: whatever corpse is new is that test player's. The game can be slow to make it, so a scan that
+    // finds nothing is tried again (until it expires); 'force' (a test player is about to spawn) ignores the wait. A corpse that
+    // turns up after its slot already has a new test player is cleared at once.
+    private static void ScanCorpses(bool force = false) {
+        for (int i = corpseScans.Count - 1; i >= 0; i--) {
+            CorpseScan scan = corpseScans[i];
+            if (Time.frameCount > scan.expires) { corpseScans.RemoveAt(i); continue; }
+            if (!force && Time.frameCount < scan.due) continue;
+            var mine = new List<GameObject>();
+            foreach (GameObject c in Corpses()) if (!scan.before.Contains(c.GetInstanceID())) mine.Add(c);
+            if (mine.Count == 0) continue;
+            corpseScans.RemoveAt(i);
+            if (bodies.Count > scan.slot) ClearCorpses(mine);   // already respawned
+            else corpseStack.Add(mine);
+        }
+    }
+
+    private static void ClearCorpses(List<GameObject> list) {
+        foreach (GameObject c in list) {
+            if (c == null) continue;
+            try { if (c.GetComponent<NetworkIdentity>() != null) NetworkServer.Destroy(c); else UnityEngine.Object.Destroy(c); }
+            catch (System.Exception ex) { Plugin.log.LogWarning($"[Test players] could not clear a corpse: {ex.GetType().Name}: {ex.Message.Split('\n')[0]}"); }
+        }
+    }
+
+    // A test player is spawned again: the corpse of the one removed last is cleared first
+    private static void ClearLastCorpse() {
+        ScanCorpses(true);
+        if (corpseStack.Count == 0) return;
+        List<GameObject> last = corpseStack[corpseStack.Count - 1];
+        corpseStack.RemoveAt(corpseStack.Count - 1);
+        ClearCorpses(last);
+        Plugin.log.LogInfo("[Test players] Cleared the corpse of the test player removed before.");
+    }
+
+    private static readonly List<KeyValuePair<int, GameObject>> pendingRemoval = new List<KeyValuePair<int, GameObject>>();
+    private static void Destroy(GameObject body) {
+        try { if (body != null) NetworkServer.Destroy(body); }
+        catch (System.Exception ex) { Plugin.log.LogWarning($"[Test players] could not remove '{body}': {ex.GetType().Name}: {ex.Message.Split('\n')[0]}"); }
+    }
+    private static void FinishRemovals() {
+        for (int i = pendingRemoval.Count - 1; i >= 0; i--) {
+            if (Time.frameCount < pendingRemoval[i].Key) continue;
+            Destroy(pendingRemoval[i].Value);
+            pendingRemoval.RemoveAt(i);
+        }
     }
 
     // Takes control of body 'index' (0 is your own, 1 is Test 1, ...), as F1 to F4 do

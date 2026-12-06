@@ -91,6 +91,10 @@ namespace BigPuzzleSDK {
             part.layer = gameObject.layer;
             part.transform.localPosition = localPosition;
             part.transform.localRotation = localRotation;
+            // The game's racks: the shelves and back plate are metal grate (so a tap rings), the mesh collider is plywood
+            PuzzleSurfaceMaterial surface = part.AddComponent<PuzzleSurfaceMaterial>();
+            surface.surface = PuzzleSurface.MetalGrate;
+            surface.includeChildren = false;
             return part;
         }
 
@@ -102,6 +106,11 @@ namespace BigPuzzleSDK {
 
         private void AddCollider() {
             AddShelves();
+            if (GetComponent<PuzzleSurfaceMaterial>() == null) {   // the mesh collider is plywood in the game's racks
+                PuzzleSurfaceMaterial wood = gameObject.AddComponent<PuzzleSurfaceMaterial>();
+                wood.surface = PuzzleSurface.Wood;
+                wood.includeChildren = false;
+            }
             if (GetComponent<Collider>() != null) return;
             string wanted = CollisionMesh(size);
             Mesh found = null;

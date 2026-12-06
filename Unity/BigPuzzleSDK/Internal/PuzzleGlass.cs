@@ -25,6 +25,9 @@ public class PuzzleGlass : MonoBehaviour {
     [Tooltip("Adds the black wire mesh the game's soundproof windows have, just inside the glass.")]
     [SerializeField] private bool wire;
 
+    [Tooltip("A one-way mirror, like the game's Observation Room window: from one side it is a black mirror, from the other you see straight through. Adds the game's black mirror plane against one face of the pane; rotate the glass to put the mirror on the other side.")]
+    [SerializeField] private bool oneWay;
+
     [Tooltip("Adds a frame around the pane. Frame Style picks which.")]
     [SerializeField] private bool frame;
 

@@ -22,7 +22,20 @@ internal struct ObjectEntry {
 // Makes the prefabs of the game's plain objects (BigPuzzleSDK/Objects and friends) when the models are imported.
 // A prefab only holds the object's name; the model itself is shown from your copy of the game and never saved.
 // Ones that already exist are left alone.
+[InitializeOnLoad]
 internal static class ObjectPrefabs {
+    // The prefabs hold only names, so they need no game files: when Unity starts and the folder has none (a fresh download, or the folder was cleared), make them
+    static ObjectPrefabs() {
+        EditorApplication.delayCall += () => {
+            try {
+                if (EditorApplication.isPlayingOrWillChangePlaymode || EditorApplication.isCompiling || EditorApplication.isUpdating) return;
+                string dir = Path.Combine(Application.dataPath, "BigPuzzleSDK", "Objects");
+                if (Directory.Exists(dir) && Directory.GetFiles(dir, "*.prefab", SearchOption.AllDirectories).Length > 0) return;
+                Generate();
+            } catch (Exception ex) { Debug.LogWarning("[PuzzleSDK] Could not check the Objects folder: " + ex.Message); }
+        };
+    }
+
     private const string ScriptGuid = "b7a3c5d1e9f24680a1b2c3d4e5f60718";   // PuzzleVanillaObject.cs.meta
 
     private static string Md5(string s) {

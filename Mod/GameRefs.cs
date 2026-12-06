@@ -80,6 +80,7 @@ namespace BigPuzzleSDK {
         // ---- Glass ----
         internal static class Glass {
             public const string WireMaterialName = "SoundproofWire";
+            public const string OneWayMaterialName = "Mirror_OneWay_Black";   // the Observation Room's window
         }
 
         // ---- GourdPlinth ----
