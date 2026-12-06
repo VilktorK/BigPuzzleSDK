@@ -123,6 +123,34 @@ public class PuzzleVanillaObject : PuzzleVanillaCopy {
         }
     }
 
+    // The radio's antenna carries the light at its top. In the game that light (RadioFlares, with its lights) hangs next to the antenna
+    // rather than on it, so the antenna copy brings its own, placed where it sits on the game's antenna. It follows the display of the
+    // puzzle's own Radio Station (it blinks when idle and changes colour when the radio is used), never the vanilla radio's: see RadioLinks.
+    private void AddRadioLight(GameObject template) {
+        try {
+            Transform group = template.transform.parent;
+            if (group == null) return;
+            foreach (string part in new[] { "RadioFlares", "broadcastLight" }) {
+                Transform src = group.Find(part);
+                if (src == null) { Plugin.log.LogWarning($"[PuzzleVanillaObject] '{name}': the game's antenna has no '{part}' to copy."); continue; }
+                GameObject light = Templates.Clone(src.gameObject, transform);
+                light.name = part;
+                light.transform.localPosition = template.transform.InverseTransformPoint(src.position);
+                light.transform.localRotation = Quaternion.Inverse(template.transform.rotation) * src.rotation;
+                Vector3 s = src.lossyScale, t = template.transform.lossyScale;
+                light.transform.localScale = new Vector3(Mathf.Approximately(t.x, 0f) ? s.x : s.x / t.x, Mathf.Approximately(t.y, 0f) ? s.y : s.y / t.y, Mathf.Approximately(t.z, 0f) ? s.z : s.z / t.z);
+                foreach (Component c in light.GetComponentsInChildren(Il2CppType.Of<RadioDisplay>(), true)) {
+                    RadioDisplay display = c != null ? c.TryCast<RadioDisplay>() : null;
+                    if (display == null) continue;
+                    display.parentDisplay = null;   // not the vanilla radio's display: it is pointed at the puzzle's own radio below
+                    RadioLinks.AddLight(transform.root, display);
+                }
+            }
+        } catch (Exception ex) {
+            Plugin.log.LogWarning($"[PuzzleVanillaObject] '{name}': could not add the antenna's light: {ex.GetType().Name}: {ex.Message.Split('\n')[0]}");
+        }
+    }
+
     private static bool CopyCollider(Collider src, GameObject dst) {
         BoxCollider box = src.TryCast<BoxCollider>();
         if (box != null) { var b = dst.AddComponent<BoxCollider>(); b.center = box.center; b.size = box.size; Finish(b, src); return true; }
