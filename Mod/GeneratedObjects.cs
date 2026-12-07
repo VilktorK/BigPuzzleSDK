@@ -1440,6 +1440,7 @@ internal static class GeneratedObjects {
         ["PuzzleVanillaObject CannonballStart"] = new[] { "LandmarksNonChallenge/MapRoom/Positioner/Map-Relief/map-relief/CannonballEnd/CannonballStart" },
         ["PuzzleVanillaObject MusicGarden_AbbeyMeshCol"] = new[] { "LandmarksNonChallenge/MapRoom/Positioner/Map-Relief/map-relief/MusicGarden_AbbeyMeshCol" },
         ["PuzzleVanillaObject roof_lower_0"] = new[] { "LandmarksNonChallenge/MapRoom/Positioner/MapRoom/RoofParent/roof_lower_0" },
+        ["PuzzleVanillaObject Litter_RockPebbles"] = new[] { "terrain-detail:Litter_RockPebbles_LOD0" },
     };
     // the object's own turn inside its parent (x, y, z, w) and its size in the world
     internal static readonly Dictionary<string, float[]> Turns = new Dictionary<string, float[]> {
@@ -2880,6 +2881,7 @@ internal static class GeneratedObjects {
         ["CannonballStart"] = new[] { 0.001322f, -0.001397f, 0.42289f, 0.906179f },
         ["MusicGarden_AbbeyMeshCol"] = new[] { -0f, 0.999264f, -0f, -0.038367f },
         ["roof_lower_0"] = new[] { 0f, 0f, 0f, 1f },
+        ["Litter_RockPebbles"] = new[] { 0f, 0f, 0f, 1f },
     };
 }
 }

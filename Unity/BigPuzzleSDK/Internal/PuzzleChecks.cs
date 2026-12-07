@@ -557,6 +557,7 @@ internal class PuzzleComponentEditor : Editor {
 [CustomEditor(typeof(PuzzleSDK))] internal class PuzzleSDKEditor : PuzzleComponentEditor { }
 [CustomEditor(typeof(PuzzleStartSwitch))] internal class PuzzleStartSwitchEditor : PuzzleComponentEditor { }
 [CustomEditor(typeof(PuzzleLiveSignal))] internal class PuzzleLiveSignalEditor : PuzzleComponentEditor { }
+[CustomEditor(typeof(PuzzleVanillaObject))] internal class PuzzleVanillaObjectEditor : PuzzleComponentEditor { }
 [CustomEditor(typeof(PuzzleButton))] internal class PuzzleButtonEditor : PuzzleComponentEditor { }
 // Shows which screens use this button as their Poke Button (they call Check() on a press and switch it on and off)
 [CustomEditor(typeof(PuzzlePokeButton))] internal class PuzzlePokeButtonEditor : PuzzleComponentEditor {

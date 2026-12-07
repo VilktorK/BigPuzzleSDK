@@ -947,6 +947,17 @@ public static class GamePreviews {
     }
 
     // ---- Materials (in memory only) ----
+    // The SDK's own Rock game material (BigPuzzleSDK/Materials/Rock.mat), for the rocks' previews
+    private static Material rockMaterial;
+    private static Material RockMaterial() {
+        if (rockMaterial != null) return rockMaterial;
+        foreach (string guid in AssetDatabase.FindAssets("Rock t:Material")) {
+            string path = AssetDatabase.GUIDToAssetPath(guid);
+            if (path.EndsWith("BigPuzzleSDK/Materials/Rock.mat")) { rockMaterial = AssetDatabase.LoadAssetAtPath<Material>(path); break; }
+        }
+        return rockMaterial;
+    }
+
     internal static Material MaterialFor(Kind kind) {
         if (vertexColor == null) {
             Shader shader = Shader.Find("Hidden/BigPuzzleSDK/GamePreview");
@@ -975,6 +986,7 @@ public static class GamePreviews {
             case Kind.Plain: return plain;
             case Kind.Screen: return screen;
             case Kind.RedTint: return redTint;
+            case Kind.Rock: return RockMaterial() ?? plain;
             case Kind.CorpseEye: return CorpseMaterial(Color.white);
             case Kind.CorpseHead: return CorpseMaterial(CorpseOwn[0]);
             case Kind.CorpseTorso: return CorpseMaterial(CorpseOwn[1]);

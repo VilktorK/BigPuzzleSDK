@@ -626,9 +626,28 @@ namespace BigPuzzleSDK {
             return null;
         }
 
+        // "terrain-detail:<prefab name>": a scatter prop painted on the terrain (the little rocks, say). It is not an object in the scene, only a
+        // prototype of the terrain's detail list, so it is taken from there. Its prefab has the mesh and materials like any other template.
+        private const string DetailPrefix = "terrain-detail:";
+        private static GameObject FindDetail(string prefabName) {
+            string key = DetailPrefix + prefabName;
+            if (cache.TryGetValue(key, out GameObject known)) { if (known != null) return known; cache.Remove(key); }
+            foreach (Terrain terrain in Terrain.activeTerrains) {
+                if (terrain == null || terrain.terrainData == null) continue;
+                foreach (DetailPrototype prototype in terrain.terrainData.detailPrototypes) {
+                    GameObject prefab = prototype != null ? prototype.prototype : null;
+                    if (prefab == null || prefab.name != prefabName) continue;
+                    cache[key] = prefab;
+                    return prefab;
+                }
+            }
+            return null;
+        }
+
         // The object at this exact path in any loaded scene, or null
         internal static GameObject Find(string path) {
             if (string.IsNullOrEmpty(path)) return null;
+            if (path.StartsWith(DetailPrefix, StringComparison.Ordinal)) return FindDetail(path.Substring(DetailPrefix.Length));
             if (cache.TryGetValue(path, out GameObject known)) {
                 if (known != null) return known;
                 cache.Remove(path);   // destroyed since (scene reloaded)
