@@ -366,6 +366,7 @@ public class PuzzleVanillaCopy : MonoBehaviour {
         if (this is PuzzleSoundPegAnswer answer) answer.StartSound();
         if (this is PuzzleCountInput counter) counter.StartCounter();
         if (this is PuzzleCountValidator screen) screen.StartScreen();
+        if (this is PuzzleKeyCutter cutterRepaint) cutterRepaint.RepaintCutter();
 
         // Props: out of the puzzle and into the world (the spawn message places them). The host
         // spawns them for everyone; other players wait for the host's spawn message.

@@ -246,6 +246,7 @@ GameObject:
   m_Component:
   - component: {fileID: 7098265334629853276}
   - component: {fileID: 7367758840733577335}
+  - component: {fileID: 7974707144659718385}
   - component: {fileID: 7847525253645018334}
   m_Layer: 0
   m_Name: FixedRadio_antenna
@@ -282,6 +283,20 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: BigPuzzleSDK::BigPuzzleSDK.PuzzleVanillaObject
   objectKind: FixedRadio_antenna
+--- !u!114 &7974707144659718385
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7493024226405276835}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: df40f565f5d710c45a57264121be7e77, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: BigPuzzleSDK::BigPuzzleSDK.PuzzleCulling
+  mode: 1
+  distance: 200
 --- !u!23 &7847525253645018334
 MeshRenderer:
   m_ObjectHideFlags: 0

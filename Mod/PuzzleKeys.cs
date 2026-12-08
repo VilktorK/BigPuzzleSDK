@@ -346,8 +346,17 @@ public class PuzzleKeyCutter : PuzzleVanillaCopy {
                 else if (t.name == "CuttingStation_arrow After") arrowAfter = t;
             }
         }
+        paintedCopy = copy;
         PuzzleKeyColors.Apply(copy, baseColor, name);
         if (station == null) Plugin.log.LogWarning($"[PuzzleKeyCutter] '{name}': the copy has no cutting station part, so it can't cut.");
+    }
+
+    private GameObject paintedCopy;
+
+    // Paints the base colour again once the copy has woken up (called from Start): the game's own parts can put their materials back
+    // when they wake, and the colour chosen in Unity would be lost
+    internal void RepaintCutter() {
+        if (paintedCopy != null) PuzzleKeyColors.Apply(paintedCopy, baseColor, name);
     }
 
     // Which cut this station makes (0 = the first), and where its arrow points (the next cutter or the key goal)

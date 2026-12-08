@@ -19,6 +19,7 @@ public class PuzzleGlass : MonoBehaviour {
 
     private const int GlassLayer = 17;
     private const int WorldLayer = 10;   // where the exporter puts the creator's own objects
+    private const float MetresPerGrainTile = 11f;   // the one-way mirror's grain repeats once per this many metres, like vanilla's
 
     // Set in the Inspector; the names must match the Unity-side fields
     internal PuzzleGlassStyle style;
@@ -166,7 +167,7 @@ public class PuzzleGlass : MonoBehaviour {
         Vector3 at = b.center + normal * (b.extents[thin] + 0.002f / Mathf.Max(0.0001f, Mathf.Abs(glass.transform.lossyScale[thin])));
 
         var go = new GameObject("PuzzleGlass one way");
-        go.layer = glass.gameObject.layer;
+        go.layer = WorldLayer;   // vanilla's one-way plane is on the world layer; the Glass layer lights/renders it differently
         go.transform.SetParent(glass.transform, false);
         go.transform.localPosition = at;
         go.transform.localRotation = Quaternion.LookRotation(-normal, up);   // a quad shows its face to -forward
@@ -174,7 +175,13 @@ public class PuzzleGlass : MonoBehaviour {
         go.transform.localScale = new Vector3(size[c], size[a], 1f);
         go.AddComponent<MeshFilter>().sharedMesh = QuadMesh();
         var renderer = go.AddComponent<MeshRenderer>();
-        renderer.sharedMaterial = source;
+
+        var mat = new Material(source) { name = GameRefs.Glass.OneWayMaterialName + " (PuzzleGlass)" };
+        var tiling = new Vector2(Mathf.Max(0.01f, world[c] / MetresPerGrainTile), Mathf.Max(0.01f, world[a] / MetresPerGrainTile));
+        // every texture slot, empty ones included: the shader takes its base UV scale from one of them (_AlbedoMap), not only from the slots that hold a texture
+        foreach (string property in mat.GetTexturePropertyNames()) mat.SetTextureScale(property, tiling);
+        foreach (string property in new[] { "_BaseMap", "_MainTex" }) mat.SetTextureScale(property, tiling);
+        renderer.sharedMaterial = mat;
     }
 
     private static Mesh quad;
