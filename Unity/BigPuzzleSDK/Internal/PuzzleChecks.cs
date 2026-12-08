@@ -984,6 +984,7 @@ internal class PuzzlePresenceSensorEditor : PuzzleComponentEditor {
 [CustomEditor(typeof(PuzzleCirclePeg))] internal class PuzzleCirclePegEditor : PuzzleComponentEditor { }
 [CustomEditor(typeof(PuzzleCirclePegBoard))] internal class PuzzleCirclePegBoardEditor : PuzzleComponentEditor { }
 [CustomEditor(typeof(PuzzleRadioDeadZone))] internal class PuzzleRadioDeadZoneEditor : PuzzleComponentEditor { }
+[CustomEditor(typeof(PuzzleSilentZone))] internal class PuzzleSilentZoneEditor : PuzzleComponentEditor { }
 [CustomEditor(typeof(PuzzleReverbZone))] internal class PuzzleReverbZoneEditor : PuzzleComponentEditor { }
 [CustomEditor(typeof(PuzzleSurfaceMaterial))] internal class PuzzleSurfaceMaterialEditor : PuzzleComponentEditor { }
 [CustomEditor(typeof(PuzzleTerrainHole))] internal class PuzzleTerrainHoleEditor : PuzzleComponentEditor { }

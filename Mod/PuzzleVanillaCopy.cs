@@ -191,6 +191,7 @@ public class PuzzleVanillaCopy : MonoBehaviour {
         if (this is PuzzleKeyDispenser keyDispenser) keyDispenser.SetupKeyDispenser(copy);
         if (this is PuzzleKeyCutter keyCutter) keyCutter.SetupKeyCutter(copy);
         if (this is PuzzleKeyGoal keyGoal) keyGoal.SetupKeyGoal(copy);
+        if (this is PuzzleSilentZone silentZone) silentZone.SetupZone(copy);
         if (this is PuzzleRadioStation radio) { radio.RemoveFurniture(copy); radio.ApplyColor(copy); radio.RegisterDisplay(copy); }
 
         // Grabbable props: kept asleep, with a fixed network id, and cut off from the original's holder

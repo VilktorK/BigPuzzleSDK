@@ -331,6 +331,12 @@ namespace BigPuzzleSDK {
                 ["PuzzleVanillaItem Blindfold"] = new[] {
                     "LandmarksPlayerCountAny/BlindfoldCatwalk/Positioner/BlindfoldProp",
                     "LandmarksPlayerCountAny/BlindfoldFishTrap/Positioner/BlindfoldProp" },
+                ["PuzzleSilentZone"] = new[] {
+                    "LandmarksPlayerCount4/Contents/SilentGauntlet 4Player/Positioner/Level7/SpeechlessField",
+                    "LandmarksPlayerCount3/Contents/SilentGauntlet 3Player/Positioner/Level7/SpeechlessField",
+                    "LandmarksPlayerCount2/Contents/SilentGauntlet 2Player/Positioner/Level7/SpeechlessField",
+                    "LandmarksPlayerCount2/Contents/EndingGate 2Player/GatePositioner/SecondGate/SpeechlessField",
+                    "LandmarksNonChallenge/SecretZone/Positioner/Speechless/SpeechlessField" },
                 ["PuzzleSign"] = new[] {
                     "LandmarksNonChallenge/SpawnCourtyardandHubPlatform/Positioner/TeachingArea/Positioner/ObjectsTeaching/Fineprint_Poses" },
                 ["PuzzleHook WallHook"] = new[] {
