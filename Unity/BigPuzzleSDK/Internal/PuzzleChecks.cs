@@ -971,7 +971,56 @@ internal class PuzzlePresenceSensorEditor : PuzzleComponentEditor {
         if (!big) hidden.Add("baseColor");   // only the big stone has a coloured base
         DrawPropertiesExcluding(serializedObject, hidden.ToArray());
         serializedObject.ApplyModifiedProperties();
+        if (holder != null && holder.enumValueIndex != (int)PuzzleKeyHolder.Screw) DrawAlignButtons((PuzzleKeyDispenser)target, big);
         PuzzleChecks.DrawHelpBoxes((Component)target);
+    }
+
+    // The game's own buttons on a key stone sit on its curved front face, measured on the game's own stones (in the stone's mesh space: x along it, y out from its
+    // pivot, z up): in an arc, centred on the stone, each turned to face along the arc and tilted back. The big stone's (the red cone lookout's) arc is 2 m wide,
+    // centred 0.5 m out, 0.9 m up, 10 degrees apart, tilted back 31 degrees. The small stone's (the black tower's) is 1.58 m wide, centred on the pivot, 0.72 m up,
+    // 8 degrees apart, tilted back 30 degrees. The stone's pivot and mesh turn are the ones the preview uses, in the dispenser's own frame.
+    private struct StoneArc {
+        public Vector3 pivot; public float centreOut, radius, height, step, tilt;
+        public StoneArc(Vector3 pivot, float centreOut, float radius, float height, float step, float tilt) {
+            this.pivot = pivot; this.centreOut = centreOut; this.radius = radius; this.height = height; this.step = step; this.tilt = tilt;
+        }
+        // Closest two buttons may be (a button is about 13 cm across)
+        public float MinStep { get { return Mathf.Rad2Deg * 0.13f / radius; } }
+    }
+    private static readonly StoneArc BigArc = new StoneArc(new Vector3(3.2f, -0.5f, 0f), 0.5f, 2f, 0.9f, 10f, 31f);
+    private static readonly StoneArc SmallArc = new StoneArc(new Vector3(2.345f, -0.65f, 0f), 0f, 1.58f, 0.72f, 8f, 30f);
+    private static readonly Quaternion StoneTurn = new Quaternion(0.5f, -0.5f, -0.5f, -0.5f);
+    private const float ArcHalfSpan = 20f;
+
+    private static void DrawAlignButtons(PuzzleKeyDispenser dispenser, bool big) {
+        var buttons = new System.Collections.Generic.List<PuzzleButton>();
+        foreach (PuzzleButton b in dispenser.GetComponentsInChildren<PuzzleButton>(true)) if (b.GetType() == typeof(PuzzleButton)) buttons.Add(b);
+        if (buttons.Count == 0) return;
+        int most = big ? 10 : 8;
+        bool fits = buttons.Count <= most;
+        EditorGUILayout.Space();
+        if (GUILayout.Button("Align Buttons (" + buttons.Count + ")")) AlignButtons(dispenser, buttons, big);
+        if (!fits) EditorGUILayout.HelpBox("Too many buttons.. They will overlap each other if auto aligned.", MessageType.Warning);
+    }
+
+    private static void AlignButtons(PuzzleKeyDispenser dispenser, System.Collections.Generic.List<PuzzleButton> buttons, bool big) {
+        StoneArc arc = big ? BigArc : SmallArc;
+        // Keep the order the creator has them in, along the stone
+        buttons.Sort((a, b) => dispenser.transform.InverseTransformPoint(b.transform.position).z.CompareTo(dispenser.transform.InverseTransformPoint(a.transform.position).z));
+        int n = buttons.Count;
+        float step = n <= 1 ? 0f : Mathf.Min(arc.step, 2f * ArcHalfSpan / (n - 1));
+        Undo.SetCurrentGroupName("Align Buttons");
+        for (int i = 0; i < n; i++) {
+            float angle = (i - (n - 1) * 0.5f) * step;
+            float r = angle * Mathf.Deg2Rad;
+            Vector3 inStone = new Vector3(-arc.radius * Mathf.Sin(r), arc.centreOut + arc.radius * Mathf.Cos(r), arc.height);
+            Quaternion turn = Quaternion.AngleAxis(angle, Vector3.forward) * Quaternion.AngleAxis(arc.tilt, Vector3.right);
+            Transform t = buttons[i].transform;
+            Undo.RecordObject(t, "Align Buttons");
+            t.position = dispenser.transform.TransformPoint(arc.pivot + StoneTurn * inStone);
+            t.rotation = dispenser.transform.rotation * (StoneTurn * turn);
+            EditorUtility.SetDirty(t);
+        }
     }
 }
 [CustomEditor(typeof(PuzzleKeyCutter))] internal class PuzzleKeyCutterEditor : PuzzleComponentEditor { }
