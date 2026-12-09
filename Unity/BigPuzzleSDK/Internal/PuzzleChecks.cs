@@ -56,6 +56,16 @@ internal static class PuzzleChecks {
 
         if (c is PuzzleTerrainHole && c.GetComponents<Collider>().Length == 0)
             list.Add("No collider, so it cuts nothing. Add a Box (or other) Collider sized to the hole.");
+        if (c is PuzzleGourdPlinth plinth) {
+            var gso = new SerializedObject(plinth);
+            SerializedProperty gsize = gso.FindProperty("size"), gcolor = gso.FindProperty("baseColor");
+            if (gsize != null && gcolor != null && gsize.propertyType == SerializedPropertyType.Enum && gcolor.propertyType == SerializedPropertyType.Color
+                && (PuzzleGourdPlinthSize)gsize.enumValueIndex == PuzzleGourdPlinthSize.One) {
+                Color gc = gcolor.colorValue;
+                if (gc.r < 0.998f || gc.g < 0.998f || gc.b < 0.998f)
+                    list.Add("The vanilla game does not color size 1 gourd plinths. Set Base Color back to #FFFFFF to use default color.");
+            }
+        }
         if (c is PuzzleRadioDeadZone && c.GetComponents<Collider>().Length == 0)
             list.Add("No collider, so the dead zone covers nothing. Add a Box (or other) Collider sized to the area.");
         if (c is PuzzlePresenceSensor && c.GetComponents<Collider>().Length == 0)

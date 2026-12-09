@@ -147,6 +147,7 @@ public class PuzzleGourdPlinth : MonoBehaviour {
         }
 
         PuzzleKeyColors.ApplyPlinth(copy, baseColor, name);
+        paintedCopy = copy;
 
         // A tower brings its own buttons, reward system and booth: leave only the tower and its slots
         if (tower) {
@@ -260,12 +261,21 @@ public class PuzzleGourdPlinth : MonoBehaviour {
         }
     }
 
+    private GameObject paintedCopy;
+    private float paintUntil, nextPaint;
+
     private void Start() {
         all.Add(this);
         AssignTickets(true);
+        paintUntil = Time.time + 8f;
     }
 
     private void Update() {
+        // The game's own parts can put the tower's colours back when they wake: for a few seconds the chosen colour is checked and put back
+        if (paintedCopy != null && Time.time < paintUntil && Time.time >= nextPaint) {
+            nextPaint = Time.time + 0.5f;
+            try { PuzzleKeyColors.ApplyPlinth(paintedCopy, baseColor, name); } catch (Exception) { }
+        }
         if (buttonedStates.Count == 0 && flapStates.Count == 0) return;
 
         // Per slot: closed again as soon as the hold button that opened it is let go, then open or close its flap

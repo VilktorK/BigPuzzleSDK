@@ -444,6 +444,8 @@ public static class GamePreviews {
                 mats[s] = kind == Kind.PegTileFace ? TileMaterial(tileImage) : kind == Kind.Tinted ? TintMaterial(tint) : kind == Kind.KeyTinted ? TintMaterial(keyTint)
                     : kind == Kind.CorpseHead ? CorpseMaterial(corpseColors[0]) : kind == Kind.CorpseTorso ? CorpseMaterial(corpseColors[1]) : kind == Kind.CorpseLegs ? CorpseMaterial(corpseColors[2]) : MaterialFor(kind);
             }
+            if (owner.GetType().Name == "PuzzleGourdPlinth" && mats.Length >= 3)
+                mats[0] = TintMaterial(new Color(0.92f, 0.91f, 0.88f, 1f));
             if (owner.GetType().Name == "PuzzleVanillaObject") {   // the creator's own materials replace the game's, slot by slot
                 Renderer own = owner.GetComponent<Renderer>();
                 if (own != null) { Material[] ms = own.sharedMaterials; for (int s = 0; s < mats.Length && s < ms.Length; s++) if (ms[s] != null) mats[s] = ms[s]; }
@@ -969,7 +971,7 @@ public static class GamePreviews {
             vertexColor = Make(shader, Color.white, true, false);
             glass = Make(shader, new Color(0.865f, 0.898f, 0.961f, 0.22f), false, true);
             screen = Make(shader, new Color(0.035f, 0.035f, 0.04f, 1f), false, false);
-            plain = Make(shader, new Color(0.62f, 0.62f, 0.6f, 1f), false, false);
+            plain = Make(shader, new Color(0.92f, 0.91f, 0.88f, 1f), false, false);
             redTint = Make(shader, new Color(1f, 0.22f, 0.2f, 1f), true, false);   // the red buoy: vertex colours, pushed to red
         }
         if (kind == Kind.Cannonball) {

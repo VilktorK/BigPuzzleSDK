@@ -260,18 +260,30 @@ public class PuzzleKeyDispenser : PuzzleVanillaCopy {
         GameObject live = FirstPropObject();
         if (live != null && live.activeInHierarchy && Time.time >= nextShape) {
             nextShape = Time.time + 0.5f;
+            // The game's own scripts put the screw's key back at 0 while it is still in the screw: keep it at the height the cut-key look needs
+            if (holderType == PuzzleKeyHolder.Screw && keyType == PuzzleKeyType.Normal) RaiseScrewKey(live);
             try { ShapeKey(live, true); } catch (Exception ex) { Plugin.log.LogWarning($"[PuzzleKeyDispenser] '{name}': could not shape the key ({ex.GetType().Name}: {ex.Message})."); }
         }
         // Once: where the key sits in its holder (the whole key object, as the creator tuned it in game)
-        if (!rootAdjusted && live != null && live.activeInHierarchy && holderType != PuzzleKeyHolder.Screw) {
+        if (!rootAdjusted && live != null && live.activeInHierarchy) {
             rootAdjusted = true;
-            if (keyType == PuzzleKeyType.Big) live.transform.localEulerAngles = new Vector3(0f, 90f, 180f);
+            if (holderType == PuzzleKeyHolder.Screw) {
+                if (keyType == PuzzleKeyType.Normal) RaiseScrewKey(live);
+            }
+            else if (keyType == PuzzleKeyType.Big) live.transform.localEulerAngles = new Vector3(0f, 90f, 180f);
             else if (holderType == PuzzleKeyHolder.Small) live.transform.localPosition = new Vector3(0f, 0.3355f, 0f);
         }
         if (!keyPrepared && PuzzleSDK.IsHost) PrepareKey();
         ApplyRestore();
     }
     private float nextShape;
+
+    // The screw's Normal (cut-at-5) key sits a little higher than the Big one it comes as: the key object's parent ("Kernal") is moved up, only while it is still in the screw
+    private static void RaiseScrewKey(GameObject key) {
+        Transform kernal = key.transform.parent;
+        if (kernal == null || kernal.name != "Kernal" || kernal.parent == null || kernal.parent.name != "KeyStoneHome") return;
+        if (Mathf.Abs(kernal.localPosition.y - 0.113f) > 0.0005f) kernal.localPosition = new Vector3(0f, 0.113f, 0f);
+    }
     private bool rootAdjusted;
 
     // The first cutter's number is 0, the next one's 1, and so on; the last one points at the key goal
@@ -502,33 +514,42 @@ internal static class PuzzleKeyColors {
     // a plinth whose concrete is all white (the single plinth) has its concrete tinted instead.
     internal static void ApplyPlinth(GameObject copy, Color color, string who) {
         if (color.r > 0.998f && color.g > 0.998f && color.b > 0.998f) return;
+        string mark = " (" + who + ")";
         var made = new Dictionary<int, Material>();
         int tinted = 0;
-        {   // the tower's own concrete (every size: the 4 and 5 slot towers have a coloured band, whose material is not white) and any other part the game coloured
-            foreach (Component c in copy.GetComponentsInChildren(Il2CppType.Of<Renderer>(), true)) {
-                Renderer r = c != null ? c.TryCast<Renderer>() : null;
-                if (r == null) continue;
-                var mats = r.sharedMaterials;
-                bool changed = false;
-                for (int i = 0; mats != null && i < mats.Length; i++) {
-                    Material m = mats[i];
-                    if (m == null || !m.HasProperty("_RColor")) continue;
-                    Color current = m.GetColor("_RColor");
-                    bool white = current.r > 0.99f && current.g > 0.99f && current.b > 0.99f;
-                    bool towerConcrete = r.name.StartsWith("GourdMonument_tower_") && !r.name.EndsWith("meshcol") && m.name.StartsWith("Concrete_Mottle");
-                    if (white && !towerConcrete) continue;
-                    if (!made.TryGetValue(m.GetInstanceID(), out Material mine)) {
-                        mine = new Material(m);
-                        mine.name = m.name + " (" + who + ")";
-                        mine.SetColor("_RColor", new Color(color.r, color.g, color.b, current.a));
-                        made[m.GetInstanceID()] = mine;
-                    }
-                    mats[i] = mine;
-                    changed = true;
-                    tinted++;
+        foreach (Component c in copy.GetComponentsInChildren(Il2CppType.Of<Renderer>(), true)) {
+            Renderer r = c != null ? c.TryCast<Renderer>() : null;
+            if (r == null) continue;
+            bool tower = r.name.StartsWith("GourdMonument_tower_") && !r.name.EndsWith("meshcol") && !r.name.Contains("booth");
+            var mats = r.sharedMaterials;
+            bool changed = false;
+            for (int i = 0; mats != null && i < mats.Length; i++) {
+                Material m = mats[i];
+                if (m == null || !m.HasProperty("_RColor")) continue;
+                Color current = m.GetColor("_RColor");
+                if (tower) {
+                    if (!m.name.StartsWith("Concrete_Mottle")) continue;
+                    if (i != (mats.Length >= 3 ? 2 : 0)) continue;   // the bottom half; the top half is never coloured
+                } else if (current.r > 0.99f && current.g > 0.99f && current.b > 0.99f) {
+                    continue;   // not a coloured part
                 }
-                if (changed) r.sharedMaterials = mats;
+                Color wanted = new Color(color.r, color.g, color.b, current.a);
+                if (m.name.EndsWith(mark)) {   // already this copy's own
+                    if (current != wanted) m.SetColor("_RColor", wanted);
+                    tinted++;
+                    continue;
+                }
+                if (!made.TryGetValue(m.GetInstanceID(), out Material mine)) {
+                    mine = new Material(m);
+                    mine.name = m.name + mark;
+                    mine.SetColor("_RColor", wanted);
+                    made[m.GetInstanceID()] = mine;
+                }
+                mats[i] = mine;
+                changed = true;
+                tinted++;
             }
+            if (changed) r.sharedMaterials = mats;
         }
         if (tinted == 0) Plugin.log.LogWarning($"[PuzzleGourdPlinth] '{who}': found no coloured part, so Base Color does nothing.");
     }
