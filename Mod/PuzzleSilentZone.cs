@@ -58,6 +58,12 @@ public class PuzzleSilentZone : PuzzleVanillaCopy {
                 if (t != null && t.name == "NoSpeechlessVisualsZone") UnityEngine.Object.DestroyImmediate(t.gameObject);
             }
 
+            // The game's speechless sound (the field's hum, the emitter and orb loops, the sound it makes switching off) is only audio: what silences
+            // players is the zone and each player's own PlayerSpeechless. The Silent Gauntlet only has these sounds at its very end, so the copy has none
+            foreach (Component c in copy.GetComponentsInChildren(Il2CppType.Of<SpeechlessSound>(), true)) {
+                if (c != null) UnityEngine.Object.DestroyImmediate(c);
+            }
+
             // The bell itself (the glowing ball that wobbles at the Silent Gauntlet's entrance) and its lights are not part of the effect
             foreach (Component c in copy.GetComponentsInChildren(Il2CppType.Of<Transform>(), true)) {
                 Transform t = c != null ? c.TryCast<Transform>() : null;
