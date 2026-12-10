@@ -7,8 +7,9 @@ using UnityEngine;
 namespace BigPuzzleSDK {
 
 // Extra bodies for testing a puzzle alone. The host spawns test players and takes control of any body with a key, so
-// a puzzle made for several people can be tried by one. A body that is not controlled keeps its gestures and its
-// crouch, so a pose can be held while the host stands somewhere else. They work only in a game this PC hosts.
+// a puzzle made for several people can be tried by one. A body that is not controlled keeps its gestures, its
+// crouch and the N-Hold buttons it holds (TestHolds), so a pose or a hold can last while the host stands somewhere
+// else. They work only in a game this PC hosts.
 //   Ctrl+F4            spawn a test player in front of the body you control (a puzzle must be in the BigPuzzleSDK folder)
 //   Ctrl+Shift+F4      remove the last test player
 //   F1 to F4           take control of body 1 to 4. Body 1 is your own, body 2 is Test 1, and so on. No Ctrl. They work
@@ -32,11 +33,13 @@ internal static class TestPlayers {
         }
         if (bodies.Count > 0 && !NetworkServer.active) {   // the game ended: the bodies are gone
             bodies.Clear();
+            TestHolds.Clear();
             controlled = 0;
             spawned = 0;
             corpseStack.Clear();
             corpseScans.Clear();
         }
+        if (bodies.Count > 1 && bodies[controlled] != null) TestHolds.Tick(bodies[controlled].GetComponent<PlayerCharacter>());
         if (!ctrl) {
             if (bodies.Count < 2) return;
             for (int i = 0; i < BodyKeys.Length; i++) {
@@ -159,6 +162,7 @@ internal static class TestPlayers {
         bool wasIn = controlled == last;
         if (wasIn && !Control(0)) return;
         GameObject body = bodies[last];
+        TestHolds.Unpin(body.GetComponent<PlayerCharacter>());
         bodies.RemoveAt(last);
         string name = body.name;
         HashSet<int> before = CorpseIds();   // the game leaves a corpse where a player goes: found after, to be cleared when a test player spawns again
@@ -259,12 +263,15 @@ internal static class TestPlayers {
     // sound listener and the footstep scheduler only in the body this PC started in, so the rig and the listener
     // move along here.
     private static bool Control(int index) {
+        PlayerCharacter from = bodies[controlled].GetComponent<PlayerCharacter>();
+        PlayerCharacter to = bodies[index].GetComponent<PlayerCharacter>();
+        TestHolds.Pin(from);   // while the body still holds what it holds
         if (!NetworkServer.ReplacePlayerForConnection(NetworkServer.localConnection, bodies[index], false)) {
+            TestHolds.Unpin(from);
             Plugin.log.LogError($"[Test players] The game refused to give you '{bodies[index].name}'.");
             return false;
         }
-        PlayerCharacter from = bodies[controlled].GetComponent<PlayerCharacter>();
-        PlayerCharacter to = bodies[index].GetComponent<PlayerCharacter>();
+        TestHolds.Unpin(to);
         try {
             PlayerCameraReferences rig = from.cameraMinder.playerCameraReferences;
             rig.transform.SetParent(to.cameraTransform, false);
@@ -291,18 +298,12 @@ internal static class TestPlayers {
     private static void LogBodies() {
         for (int i = 0; i < bodies.Count; i++) {
             string you = i == controlled ? " (you)" : "";
-            PuzzlePlayer player = PlayerOf(bodies[i]);
+            PuzzlePlayer player = PlayerRoster.Of(bodies[i].GetComponent<PlayerCharacter>());
             if (player == null)
                 Plugin.log.LogInfo($"[Test players] {bodies[i].name}: not in the player list yet{you}");
             else
                 Plugin.log.LogInfo($"[Test players] {player.name}: left {player.leftArm}, right {player.rightArm}, crouch {player.isCrouching}{you}");
         }
-    }
-
-    private static PuzzlePlayer PlayerOf(GameObject body) {
-        foreach (PuzzlePlayer player in PlayerRoster.View)
-            if (player.Character != null && player.Character.gameObject == body) return player;
-        return null;
     }
 }
 

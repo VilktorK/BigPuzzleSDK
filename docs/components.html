@@ -2210,6 +2210,7 @@ if (s.Type == PuzzlePegType.Sound) Debug.Log("sound " + s.Sound);
 <figure class="shot" data-path="images/components/no-items-gate.png"><img src="images/components/no-items-gate.png" alt="No Items Gate" loading="lazy" onerror="this.parentElement.classList.add('empty');this.remove()"><figcaption>Image goes here: <code>docs/images/components/no-items-gate.png</code></figcaption></figure>
 <p>The game's turnstile: players pass one at a time. It can be locked with a red slat that slides across so nobody gets through.</p>
 <p>By default anyone can use it. A player who is not allowed can't click it, and is moved out if they are standing in it. Players can't be picked in the Inspector, so use a Player Picker or a script.</p>
+<p>For scripts, the gate also has the C# events <code>Entered</code> and <code>Exited</code>. They fire on the host at the same moments as On Enter and On Exit, with the <a href="scripting.html#players">player</a> who passes. Use them, for example, to give each player who goes through a role.</p>
 <div class="table-wrap"><table>
 <thead>
 <tr>
@@ -2427,6 +2428,7 @@ if (s.Type == PuzzlePegType.Sound) Debug.Log("sound " + s.Sound);
 <h3 id="presence-sensor">Presence Sensor</h3>
 <p><code>PuzzlePresenceSensor</code></p>
 <p>A button players press by standing in it, or by items being inside it (see Type). Add a Box (or other) Collider. For players, make it at least 2 m tall and starting at the floor. It becomes an invisible trigger in-game. Works wherever a button does, including <a href="#press-in-order">Press In Order</a>.</p>
+<p>For scripts, a sensor of type Player also has the C# events <code>PlayerEntered</code> and <code>PlayerLeft</code>. They fire on the host at the same moments as On Player Entered and On Player Left, with the <a href="scripting.html#players">player</a> who came in or left. Use them, for example, to take a role back from a player who leaves an area.</p>
 <div class="table-wrap"><table>
 <thead>
 <tr>

@@ -27,6 +27,13 @@ public class PuzzleNoItemsGate : MonoBehaviour {
     [Tooltip("A player started going through the gate the other way (back to front, two-way gates only). Fires when they click to use it.")]
     [SerializeField] private UnityEvent onExit;
 
+    // For scripts, host only: the same moments as On Enter and On Exit, with the player who passes.
+    // Subscribe from Start, or later.
+#pragma warning disable 0067
+    public event System.Action<PuzzlePlayer> Entered;
+    public event System.Action<PuzzlePlayer> Exited;
+#pragma warning restore 0067
+
     // Read-only for scripts: whether the gate is locked right now (the same on every PC)
     public bool IsLocked => false;
 

@@ -46,6 +46,13 @@ public class PuzzlePresenceSensor : PuzzleButtonBase {
     // Read-only for scripts
     public int PlayerCount => inside.Count;
 
+    // For scripts, host only, type Player: the same moments as On Player Entered and On Player Left, with the player
+    [Il2CppInterop.Runtime.Attributes.HideFromIl2Cpp] public event Action<PuzzlePlayer> PlayerEntered;
+    [Il2CppInterop.Runtime.Attributes.HideFromIl2Cpp] public event Action<PuzzlePlayer> PlayerLeft;
+
+    // The player of each body inside, kept from the moment it came in, so PlayerLeft still names a player who left the game
+    private readonly Dictionary<uint, PuzzlePlayer> who = new Dictionary<uint, PuzzlePlayer>();
+
     private void Awake() {
         if (set) return;
         set = true;
@@ -196,11 +203,25 @@ public class PuzzlePresenceSensor : PuzzleButtonBase {
             PlayerCharacter pc = characters[i];
             if (pc == null) continue;
             PlayerNetworking net = pc.playerNetworking;
-            if (net != null && IsInside(pc.transform.position)) now.Add(net.netId);
+            if (net == null || !IsInside(pc.transform.position)) continue;
+            now.Add(net.netId);
+            if (!inside.Contains(net.netId)) who[net.netId] = PlayerRoster.Of(pc);
         }
 
-        foreach (uint id in now) if (!inside.Contains(id) && onPlayerEntered != null) onPlayerEntered.Invoke();
-        foreach (uint id in inside) if (!now.Contains(id) && onPlayerLeft != null) onPlayerLeft.Invoke();
+        foreach (uint id in now) {
+            if (inside.Contains(id)) continue;
+            if (onPlayerEntered != null) onPlayerEntered.Invoke();
+            if (PlayerEntered == null) continue;
+            PuzzlePlayer player = who[id];
+            if (player != null) PlayerEntered(player);
+            else PlayerRoster.Warn("sensor-player", $"[PuzzlePresenceSensor] '{name}': a player came in who is not in the player list yet, so PlayerEntered did not run.");
+        }
+        foreach (uint id in inside) {
+            if (now.Contains(id)) continue;
+            if (onPlayerLeft != null) onPlayerLeft.Invoke();
+            if (PlayerLeft != null && who.TryGetValue(id, out PuzzlePlayer player) && player != null) PlayerLeft(player);
+            who.Remove(id);
+        }
         HashSet<uint> swap = inside;
         inside = now;
         now = swap;

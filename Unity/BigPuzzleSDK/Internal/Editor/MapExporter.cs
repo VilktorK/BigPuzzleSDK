@@ -1,4 +1,5 @@
 using UnityEngine;
+using UnityEngine.Events;
 using UnityEditor;
 using System.IO;
 using System.IO.Compression;
@@ -664,7 +665,7 @@ public partial class PuzzleExporterWindow : EditorWindow
                     SerializedProperty prop = so.FindProperty(fi.Name);
                     if (prop == null) continue; // not serialized by Unity
 
-                    PuzzleFieldData field = SerializeField(prop, tr);
+                    PuzzleFieldData field = SerializeField(prop, fi.FieldType, tr);
                     if (field != null) script.fields.Add(field);
                     else Debug.LogWarning($"[PuzzleExporter] {type.Name}.{fi.Name} on '{tr.name}' has an unsupported type ({prop.propertyType}), skipped.", tr);
                 }
@@ -680,11 +681,11 @@ public partial class PuzzleExporterWindow : EditorWindow
         }
     }
 
-    private PuzzleFieldData SerializeField(SerializedProperty prop, Transform owner)
+    private PuzzleFieldData SerializeField(SerializedProperty prop, System.Type fieldType, Transform owner)
     {
         // UnityEvent: stored as a list of "call this function on that object" entries
         SerializedProperty calls = prop.FindPropertyRelative("m_PersistentCalls.m_Calls");
-        if (calls != null && calls.isArray) return SerializeEvent(prop.name, calls, owner);
+        if (calls != null && calls.isArray) return SerializeEvent(prop.name, calls, !typeof(UnityEvent).IsAssignableFrom(fieldType), owner);
 
         var field = new PuzzleFieldData { name = prop.name, items = new List<string>() };
 
@@ -708,8 +709,9 @@ public partial class PuzzleExporterWindow : EditorWindow
         return field.value == null ? null : field;
     }
 
-    // Each entry of a UnityEvent becomes one JSON string in items (kind "event").
-    private PuzzleFieldData SerializeEvent(string fieldName, SerializedProperty calls, Transform owner)
+    // Each entry of a UnityEvent becomes one JSON string in items (kind "event"). passesArgument: the event is a UnityEvent<T>,
+    // which hands its own value to the functions set to "Dynamic".
+    private PuzzleFieldData SerializeEvent(string fieldName, SerializedProperty calls, bool passesArgument, Transform owner)
     {
         CultureInfo inv = CultureInfo.InvariantCulture;
         var field = new PuzzleFieldData { name = fieldName, kind = "event", isArray = true, items = new List<string>() };
@@ -736,8 +738,9 @@ public partial class PuzzleExporterWindow : EditorWindow
             // m_Mode: 0 = event defined, 1 = void, 2 = object, 3 = int, 4 = float, 5 = string, 6 = bool
             switch (call.FindPropertyRelative("m_Mode").intValue)
             {
-                case 0:   // the event passes its own number ("Dynamic int")
-                    entry.argKind = "dynamic";
+                case 0:   // "event defined": the function gets the event's own arguments. A plain UnityEvent has none, so this is an
+                          // ordinary call (calls set up from code are often stored this way); a UnityEvent<int> passes its number ("Dynamic int")
+                    if (passesArgument) entry.argKind = "dynamic";
                     break;
                 case 2:
                     entry.argKind = "ref";

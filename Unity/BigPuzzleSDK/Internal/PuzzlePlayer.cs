@@ -17,6 +17,7 @@ public sealed class PuzzlePlayer {
     public string id => "";
     public string name => "";
     public bool isHost => false;
+    // The body this PC controls. In a test session it follows F1 to F4.
     public bool isLocal => false;
     public bool isOnline => false;
     public Color colorHead => Color.white;
@@ -42,6 +43,9 @@ public sealed class PuzzlePlayer {
     // Host only. Stands the player up if they sit, then moves them. Keeps the way they face unless you pass a rotation.
     public void Teleport(Transform target) { }
     public void Teleport(Vector3 position, Quaternion? rotation = null) { }
+    // Host only. As Teleport, but the player's screen fades to black first, the player moves while it is black, and then it fades back in. A test player that nobody controls moves at the same moment, without a fade.
+    public void TeleportWithFade(Transform target) { }
+    public void TeleportWithFade(Vector3 position, Quaternion? rotation = null) { }
     // Host only. Stands the player up if they are sitting (in a seat, at a telescope...).
     public void EjectFromSeat() { }
     // Host only. Makes the player put down what they hold in their hands.

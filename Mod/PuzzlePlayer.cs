@@ -27,7 +27,6 @@ public sealed class PuzzlePlayer {
     // What the player was last seen with (kept while offline)
     private string lastName = "A player";
     private bool lastHost;
-    private bool lastLocal;
     private Color cHead = Color.white, cBody = Color.white, cFeet = Color.white;
     private Vector3 lastPosition;
     private Quaternion lastHeadRotation = Quaternion.identity;
@@ -36,7 +35,13 @@ public sealed class PuzzlePlayer {
     public string id => key;
     public string name => lastName;
     public bool isHost => lastHost;
-    public bool isLocal => character != null && lastLocal;
+    // The body this PC controls. In a test session it follows F1 to F4 (TestPlayers), so it is read live.
+    public bool isLocal {
+        get {
+            if (net == null) return false;
+            try { return net.isLocalPlayer; } catch (Exception) { return false; }
+        }
+    }
     public bool isOnline => character != null;
     public Color colorHead => cHead;
     public Color colorBody => cBody;
@@ -120,7 +125,19 @@ public sealed class PuzzlePlayer {
 
     public void Teleport(Vector3 position, Quaternion? rotation = null) {
         if (!PuzzleSDK.IsHost || character == null) return;
-        PlayerCommands.Teleport(this, position, rotation);
+        PlayerCommands.Teleport(this, position, rotation, false);
+    }
+
+    // As Teleport, but the player's screen fades to black first, the player moves while it is black, and then it fades
+    // back in. A test player that nobody controls moves at the same moment, without a fade.
+    public void TeleportWithFade(Transform target) {
+        if (target == null) return;
+        TeleportWithFade(target.position, target.rotation);
+    }
+
+    public void TeleportWithFade(Vector3 position, Quaternion? rotation = null) {
+        if (!PuzzleSDK.IsHost || character == null) return;
+        PlayerCommands.Teleport(this, position, rotation, true);
     }
 
     // Stands the player up if they are sitting (in a seat, at a telescope...), where the game puts them when they stand
@@ -167,7 +184,6 @@ public sealed class PuzzlePlayer {
         if (string.IsNullOrWhiteSpace(shown)) { try { shown = pn.username; } catch (Exception) { } }
         if (!string.IsNullOrWhiteSpace(shown)) lastName = shown.Trim();
         try { lastHost = pn.isHost; } catch (Exception) { }
-        try { lastLocal = pn.isLocalPlayer; } catch (Exception) { }
         try {
             PlayerLooks looks = pc.looks;
             if (looks != null) {
@@ -304,6 +320,16 @@ internal static class PlayerRoster {
         }
     }
 
+    // The player of a body, or null when the list does not have it yet
+    internal static PuzzlePlayer Of(PlayerCharacter pc) {
+        if (pc == null) return null;
+        foreach (PuzzlePlayer p in list) {
+            PlayerCharacter own = p.Character;
+            if (own != null && own.Pointer == pc.Pointer) return p;
+        }
+        return null;
+    }
+
     // The player this PC is (the one whose body it controls)
     internal static PlayerCharacter LocalCharacter() {
         foreach (PuzzlePlayer p in list) if (p.isOnline && p.isLocal) return p.Character;
@@ -363,13 +389,14 @@ internal static class PlayerCommands {
 
     private static string F(float value) { return value.ToString("R", CultureInfo.InvariantCulture); }
 
-    // Host: stand the player up if they sit, then move them
-    internal static void Teleport(PuzzlePlayer player, Vector3 position, Quaternion? rotation) {
+    // Host: stand the player up if they sit, then move them. With 'fade', the player's own PC moves them while its
+    // screen is black (ScreenFade). The message is "tp|x|y|z|hasRotation|yaw|fade".
+    internal static void Teleport(PuzzlePlayer player, Vector3 position, Quaternion? rotation, bool fade) {
         PlayerCharacter pc = player.Character;
         if (pc == null) return;
         bool stoodUp = StandUp(pc);
         string text = "tp|" + F(position.x) + "|" + F(position.y) + "|" + F(position.z) + "|"
-            + (rotation.HasValue ? "1|" + F(rotation.Value.eulerAngles.y) : "0|0");
+            + (rotation.HasValue ? "1|" + F(rotation.Value.eulerAngles.y) : "0|0") + "|" + (fade ? "1" : "0");
         pending.Add(new Pending { player = player, text = text, at = Time.unscaledTime + (stoodUp ? AfterStandingUp : 0f) });
     }
 
@@ -408,7 +435,9 @@ internal static class PlayerCommands {
         }
     }
 
-    // Host: this PC's own player is moved here, anyone else's through a message to their PC
+    // Host: this PC's own player is moved here, anyone else's through a message to their PC. A body that no PC owns
+    // is run by the host (a test player of TestPlayers that the creator does not control), so it is moved here too.
+    // It has no screen to fade: a faded move of it waits as long as a fade-out, so it moves with the faded players.
     private static void Deliver(Pending p) {
         PlayerCharacter pc = p.player.Character;
         PlayerNetworking pn = p.player.Networking;
@@ -416,7 +445,15 @@ internal static class PlayerCommands {
         try {
             if (p.player.isLocal) { Apply(pc, p.text); return; }
             NetworkConnectionToClient conn = pn.connectionToClient;
-            if (conn == null) return;
+            if (conn == null) {
+                if (p.text.EndsWith("|1", StringComparison.Ordinal)) {
+                    string text = p.text.Substring(0, p.text.Length - 1) + "0";
+                    pending.Add(new Pending { player = p.player, text = text, at = Time.unscaledTime + ScreenFade.OutSeconds });
+                    return;
+                }
+                Apply(pc, p.text);
+                return;
+            }
             if (!SdkHandshake.HasSameVersion(conn.connectionId)) return;   // no SDK there, or another version: they would not understand it
             Send(conn, p.text);
         } catch (Exception ex) {
@@ -506,16 +543,18 @@ internal static class PlayerCommands {
         }
     }
 
-    // On the PC that owns the player: "tp|x|y|z|hasRotation|yaw"
+    // On the PC that owns the player: "tp|x|y|z|hasRotation|yaw|fade"
     private static void Apply(PlayerCharacter pc, string text) {
         string[] parts = text.Split('|');
-        if (parts.Length < 6 || parts[0] != "tp") return;
+        if (parts.Length < 7 || parts[0] != "tp") return;
         float x = float.Parse(parts[1], CultureInfo.InvariantCulture);
         float y = float.Parse(parts[2], CultureInfo.InvariantCulture);
         float z = float.Parse(parts[3], CultureInfo.InvariantCulture);
         bool turn = parts[4] == "1";
         float yaw = float.Parse(parts[5], CultureInfo.InvariantCulture);
-        Place(pc, new Vector3(x, y, z), turn ? Quaternion.Euler(0f, yaw, 0f) : (Quaternion?)null);
+        Quaternion? facing = turn ? Quaternion.Euler(0f, yaw, 0f) : (Quaternion?)null;
+        if (parts[6] == "1") ScreenFade.MoveInDark(pc, new Vector3(x, y, z), facing);
+        else Place(pc, new Vector3(x, y, z), facing);
     }
 
     // On the PC that controls the body: moves it and stops it, and turns it when a facing is given

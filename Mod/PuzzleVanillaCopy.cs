@@ -2163,6 +2163,10 @@ public class PuzzleNoItemsGate : PuzzleVanillaCopy {
     private PuzzleEvent onEnter;
     private PuzzleEvent onExit;
 
+    // For scripts, host only: the same moments as On Enter and On Exit, with the player who passes
+    [Il2CppInterop.Runtime.Attributes.HideFromIl2Cpp] public event Action<PuzzlePlayer> Entered;
+    [Il2CppInterop.Runtime.Attributes.HideFromIl2Cpp] public event Action<PuzzlePlayer> Exited;
+
     // The gate's two turnstile poses (front to back, back to front): a player is in one while they stand in the gate
     private readonly List<PlayerPose> gatePoses = new List<PlayerPose>();
     private readonly List<bool> gateOccupied = new List<bool>();
@@ -2179,22 +2183,34 @@ public class PuzzleNoItemsGate : PuzzleVanillaCopy {
     }
 
     internal void WatchPoses() {
-        if (!PuzzleSDK.IsHost || (onEnter == null && onExit == null && AllowsEveryone)) return;
+        if (!PuzzleSDK.IsHost || (onEnter == null && onExit == null && Entered == null && Exited == null && AllowsEveryone)) return;
         if (Time.time < nextPoseCheck) return;
         nextPoseCheck = Time.time + 0.1f;
         if (gatePoses.Count == 0) FindPoses();
         for (int i = 0; i < gatePoses.Count; i++) {
-            bool now = false;
-            try { now = gatePoses[i] != null && gatePoses[i].occupant != null; } catch (Exception) { }
+            PlayerCharacter occupant = null;
+            try { occupant = gatePoses[i] != null ? gatePoses[i].occupant : null; } catch (Exception) { }
+            bool now = occupant != null;
             if (now == gateOccupied[i]) continue;
             gateOccupied[i] = now;
             if (!now) continue;   // they are coming out of the pose: only the start of a pass counts
-            PlayerCharacter inside = null;
-            try { inside = gatePoses[i].occupant; } catch (Exception) { }
-            if (inside != null && !AllowsCharacter(inside)) { PlayerCommands.StandUp(inside); continue; }   // got in anyway: out again, no event
-            if (gatePoses[i].gameObject.name.Contains("FrontToBack")) { if (onEnter != null) onEnter.Invoke(); }
-            else if (onExit != null) onExit.Invoke();
+            if (!AllowsCharacter(occupant)) { PlayerCommands.StandUp(occupant); continue; }   // got in anyway: out again, no event
+            Passed(occupant, gatePoses[i].gameObject.name.Contains("FrontToBack"));
         }
+    }
+
+    // Host: a player started going through the gate, front to back (the way a one-way gate points) or back to front
+    internal void Passed(PlayerCharacter who, bool frontToBack) {
+        if (frontToBack) { if (onEnter != null) onEnter.Invoke(); }
+        else if (onExit != null) onExit.Invoke();
+        Action<PuzzlePlayer> handlers = frontToBack ? Entered : Exited;
+        if (handlers == null) return;
+        PuzzlePlayer player = PlayerRoster.Of(who);
+        if (player == null) {
+            PlayerRoster.Warn("gate-player", $"[PuzzleNoItemsGate] '{name}': a player passed who is not in the player list yet, so Entered / Exited did not run.");
+            return;
+        }
+        handlers(player);
     }
 
     // The turnstile's lock is the game's own "LockSystem": a tracked state (0 = unlocked, the state it
@@ -2986,6 +3002,33 @@ public class PuzzleButtonNHold : PuzzleVanillaCopy {
             if (lights[k] == null) continue;
             try { lights[k].SetState(k < lit ? 1 : 0); } catch (Exception) { }
         }
+    }
+
+    // Test players (TestHolds): whether 'pc' is the player holding this button
+    internal bool HeldBy(PlayerCharacter pc) {
+        if (pc == null || !IsHeld) return false;
+        try {
+            NetworkIdentity who = buttonSystem.currentPeckContext.playerIdentity;
+            return who != null && who.netId == pc.playerNetworking.netId;
+        } catch (Exception) { return false; }
+    }
+
+    // Test players, host: holds the button again when the game let it go. True when it had to.
+    internal bool KeepHeld() {
+        if (buttonSystem == null || IsHeld) return false;
+        try {
+            buttonSystem.SetState(1);
+            return true;
+        } catch (Exception ex) {
+            Plugin.log.LogWarning($"[PuzzleButtonNHold] '{name}' could not be held for a test player ({ex.GetType().Name}: {ex.Message}).");
+            return false;
+        }
+    }
+
+    // Test players, host: lets go of a hold that KeepHeld made
+    internal void ReleaseKept() {
+        if (buttonSystem == null || !IsHeld) return;
+        try { buttonSystem.SetState(0); } catch (Exception) { }
     }
 
     // Host: this button's own dot is lit while it is held (the game's own light states, so every player sees it)

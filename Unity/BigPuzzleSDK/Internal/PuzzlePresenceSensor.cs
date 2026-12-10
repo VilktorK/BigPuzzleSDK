@@ -49,6 +49,13 @@ public class PuzzlePresenceSensor : PuzzleButtonBase {
     // Read-only for scripts: players inside (the Player type only)
     public int PlayerCount => 0;
 
+    // For scripts, host only, type Player: the same moments as On Player Entered and On Player Left, with the player.
+    // Subscribe from Start, or later.
+#pragma warning disable 0067
+    public event System.Action<PuzzlePlayer> PlayerEntered;
+    public event System.Action<PuzzlePlayer> PlayerLeft;
+#pragma warning restore 0067
+
     private void OnDrawGizmos() {
         Gizmos.color = new Color(0.2f, 0.9f, 0.4f, 0.25f);
         PuzzleZoneGizmo.Draw(this);

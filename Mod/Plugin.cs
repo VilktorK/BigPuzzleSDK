@@ -218,6 +218,8 @@ namespace BigPuzzleSDK {
             // Other players: build the host's puzzles once its list has arrived
             if (HostPuzzleQueue.puzzles != null) BuildHostPuzzles();
             HostNotice.Tick();
+            // Players moved in the dark (PuzzlePlayer.TeleportWithFade)
+            ScreenFade.Tick();
             // Over the password screen: what doesn't match the host's lobby
             JoinPopup.Tick();
             // Host > Puzzle SDK: the creator menu, and the test session it starts

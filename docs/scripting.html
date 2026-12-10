@@ -102,7 +102,7 @@ public class AllBoardsCorrect : MonoBehaviour {
 </tbody>
 </table></div>
 <h2 id="players">Players</h2>
-<p><code>PuzzleSDK.players</code> lists every player in the lobby. The host is always first, then players in the order they joined, and the list is in the same order on every PC. A player who disconnects stays in their place with <code>isOnline</code> false, and gets the same entry back if they rejoin. To remember something about a player, keep a <code>Dictionary&lt;string, T&gt;</code> on the host, keyed by <code>id</code>.</p>
+<p><code>PuzzleSDK.players</code> lists every player in the lobby. The host is always first, then players in the order they joined, and the list is in the same order on every PC. A player who disconnects stays in their place with <code>isOnline</code> false, and gets the same entry back if they rejoin. To remember something about a player, keep a <code>Dictionary&lt;string, T&gt;</code> on the host, keyed by <code>id</code>. To know who went through a turnstile, use the <code>Entered</code> and <code>Exited</code> events of a <a href="components.html#no-items-gate">No Items Gate</a>. To know who came into an area or left it, use the <code>PlayerEntered</code> and <code>PlayerLeft</code> events of a <a href="components.html#presence-sensor">Presence Sensor</a>.</p>
 <div class="table-wrap"><table>
 <thead>
 <tr>
@@ -117,7 +117,7 @@ public class AllBoardsCorrect : MonoBehaviour {
 </tr>
 <tr>
 <td><code>isHost</code>, <code>isLocal</code>, <code>isOnline</code></td>
-<td>Whether they are the host, whether they are the player on this PC, and whether they are in the game right now.</td>
+<td>Whether they are the host, whether they are the player on this PC, and whether they are in the game right now. In a test session, <code>isLocal</code> follows the body you control with F1 to F4.</td>
 </tr>
 <tr>
 <td><code>colorHead</code>, <code>colorBody</code>, <code>colorFeet</code></td>
@@ -146,6 +146,10 @@ public class AllBoardsCorrect : MonoBehaviour {
 <tr>
 <td><code>Teleport(Transform)</code>, <code>Teleport(Vector3, Quaternion?)</code></td>
 <td>Host only. Stands the player up if they sit, then moves them. Without a rotation they keep the way they face.</td>
+</tr>
+<tr>
+<td><code>TeleportWithFade(Transform)</code>, <code>TeleportWithFade(Vector3, Quaternion?)</code></td>
+<td>Host only. As <code>Teleport</code>, but the player's screen fades to black first (0.4 s), the player moves while it is black, and the screen fades back in (0.6 s). Use it to send players back without a jarring jump. A test player that nobody controls moves at the same moment, without a fade.</td>
 </tr>
 <tr>
 <td><code>EjectFromSeat()</code></td>
